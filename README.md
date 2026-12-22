@@ -19,7 +19,7 @@ focus
 | `/issue タイトル` | Issue を作成。Issue のセッション中ならサブIssue |
 | `/task #1 タイトル` | Task を作成(`#1` は関連 Issue、省略可) |
 | `/issue attach 2` | このセッションを既存の Issue に紐付け(`task` も同様) |
-| `/issue close` | クローズ(`task` も同様) |
+| `/issue close` | クローズ(`task` も同様)。`close #2` で番号指定 |
 
 Issue のチャットで `/task` を入力すると Task は作らず、新しいチャットで入力する `/task @Issueのパス` を案内します。Task のチャットで `/issue` を入力した場合も同様に `/issue @Taskのパス` を案内します。
 

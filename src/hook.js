@@ -83,10 +83,19 @@ export function onPrompt(input) {
     return `[focus] このセッションを ${label(type, id)} に紐付けました。内容: ${docPath(project, type, id)} を読んでから短く応答してください。`;
   }
 
-  if (args === 'close') {
-    if (!state || state.type !== type) return `[focus] このセッションに紐付く ${type} はありません。ユーザーに伝えてください。`;
-    record(type, state.id, { meta: { status: 'closed' } });
-    return `[focus] ${label(type, state.id)} をクローズしました。`;
+  const close = args.match(/^close(?:\s+#?(\d+))?$/);
+  if (close) {
+    const id = close[1] ? Number(close[1]) : state?.type === type ? state.id : null;
+    if (id === null) return `[focus] このセッションに紐付く ${type} はありません。番号を指定するようユーザーに伝えてください。`;
+    if (!readDoc(project, type, id)) return `[focus] ${label(type, id)} が見つかりません。ユーザーに伝えてください。`;
+    updateDoc(project, type, id, { meta: { status: 'closed' } });
+    // 発言は、閉じた対象ではなくこのチャットの記録先に残す
+    if (state) {
+      state.turn = [];
+      writeSession(project, input.session_id, state);
+      record(state.type, state.id);
+    }
+    return `[focus] ${label(type, id)} をクローズしました。`;
   }
 
   if (type === 'issue') {

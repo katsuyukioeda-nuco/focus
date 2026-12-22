@@ -127,6 +127,14 @@ test('別セッションから開始されたチャットは、指示どおり�
   assert.equal(readDoc(project, 'issue', 4).meta.parent, 3);
 });
 
+test('番号を指定してクローズできる', () => {
+  const project = openProject(repo);
+  assert.match(say('h', '/issue close #2'), /Issue #2 をクローズ/);
+  assert.equal(readDoc(project, 'issue', 2).meta.status, 'closed');
+  assert.match(say('h', '/issue close 99'), /見つかりません/);
+  assert.equal(readDoc(project, 'issue', 5), null);
+});
+
 test('壊れた入力でもフックは失敗しない', () => {
   execFileSync(process.execPath, [bin, 'hook'], { input: 'not json', stdio: ['pipe', 'pipe', 'ignore'] });
 });
