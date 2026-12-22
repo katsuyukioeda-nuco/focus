@@ -7,13 +7,15 @@
 <style>
   :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 15%, transparent); --accent: #4f7cff; }
   * { box-sizing: border-box; }
-  body { font: 14px/1.6 system-ui, sans-serif; margin: 0; padding: 24px; }
+  body { font: 14px/1.6 system-ui, sans-serif; max-width: 1200px; margin: 0 auto; padding: 24px; }
   h1 { font-size: 20px; margin: 0; }
   h2 { font-size: 14px; margin: 24px 0 8px; }
   a { color: inherit; overflow-wrap: anywhere; }
   .muted { opacity: .6; font-size: 12px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; }
+  main > div:first-child > h2:first-child { margin-top: 0; }
   @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
+  main:has(#detail[hidden]) { grid-template-columns: minmax(0, 1fr); }
   .stats { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
   .stat { border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; min-width: 120px; }
   .stat b { display: block; font-size: 22px; }
@@ -40,7 +42,7 @@
     <h2>Issue</h2><div id="issues"></div>
     <h2>Try</h2><div id="tries"></div>
   </div>
-  <div id="detail"><span class="muted">一覧から選ぶと内容が表示されます。</span></div>
+  <div id="detail" hidden></div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -57,6 +59,7 @@ async function show(type, id) {
   if (!res.ok) return;
   const { meta, body } = await res.json();
   const info = Object.entries(meta).filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${k}: ${v}`);
+  $('detail').hidden = false;
   $('detail').replaceChildren(el('h2', `#${meta.id} ${meta.title || '(無題)'}`), el('div', info.join(' / '), 'muted'), el('pre', body));
 }
 
