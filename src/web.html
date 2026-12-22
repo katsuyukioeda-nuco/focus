@@ -38,7 +38,7 @@
 <main>
   <div>
     <h2>Issue</h2><div id="issues"></div>
-    <h2>Task</h2><div id="tasks"></div>
+    <h2>Try</h2><div id="tries"></div>
   </div>
   <div id="detail"><span class="muted">一覧から選ぶと内容が表示されます。</span></div>
 </main>
@@ -79,7 +79,7 @@ async function refresh() {
   const open = (list) => list.filter((d) => d.status !== 'closed').length;
   $('stats').replaceChildren(...[
     ['未完了 Issue', `${open(data.issues)} / ${data.issues.length}`],
-    ['未完了 Task', `${open(data.tasks)} / ${data.tasks.length}`],
+    ['未完了 Try', `${open(data.tries)} / ${data.tries.length}`],
     ['今日の発言と返答', data.activity[today] || 0],
   ].map(([name, value]) => {
     const box = el('div', name, 'stat');
@@ -109,9 +109,9 @@ async function refresh() {
   };
   walk(null, 0);
   $('issues').replaceChildren(...(issueRows.length ? issueRows : [el('div', 'まだありません。', 'muted')]));
-  const taskRows = data.tasks.map((t) =>
+  const tryRows = data.tries.map((t) =>
     row(t, 0, `${t.issue ? `  ← Issue #${t.issue}` : ''}${t.branch ? `  [${t.branch}]` : ''}`));
-  $('tasks').replaceChildren(...(taskRows.length ? taskRows : [el('div', 'まだありません。', 'muted')]));
+  $('tries').replaceChildren(...(tryRows.length ? tryRows : [el('div', 'まだありません。', 'muted')]));
 }
 
 for (const id of ['folder', 'dir']) {

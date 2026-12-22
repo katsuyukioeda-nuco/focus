@@ -68,48 +68,48 @@ test('Issue に発言と返答が追記され、サブIssueを紐付けられる
   assert.match(child.body, /サブの返答/);
 });
 
-test('Task は Issue と紐付き、ワークツリーでも同じ保存先になる', () => {
-  const context = say('c', '/task #1 インデックス追加');
-  assert.match(context, /Task #1 を作成/);
+test('Try は Issue と紐付き、ワークツリーでも同じ保存先になる', () => {
+  const context = say('c', '/try #1 インデックス追加');
+  assert.match(context, /Try #1 を作成/);
   assert.match(context, /issues\/0001\.md/);
 
   const worktree = path.join(temp, 'wt');
-  git('worktree', 'add', '-b', 'focus/task-1', worktree);
+  git('worktree', 'add', '-b', 'focus/try-1', worktree);
   assert.equal(openProject(worktree).dir, openProject(repo).dir);
   stop('c', '追加しました', { cwd: worktree });
-  say('c', '/task close', worktree);
+  say('c', '/try close', worktree);
 
-  const { meta } = readDoc(openProject(repo), 'task', 1);
+  const { meta } = readDoc(openProject(repo), 'try', 1);
   assert.deepEqual(
     [meta.title, meta.issue, meta.branch, meta.status],
-    ['インデックス追加', 1, 'focus/task-1', 'closed'],
+    ['インデックス追加', 1, 'focus/try-1', 'closed'],
   );
 });
 
-test('Issue のチャットで /task すると、別チャット用の入力を案内する', () => {
+test('Issue のチャットで /try すると、別チャット用の入力を案内する', () => {
   const project = openProject(repo);
-  const context = say('a', '/task 索引を張る');
-  assert.match(context, /Task は作成していません/);
+  const context = say('a', '/try 索引を張る');
+  assert.match(context, /Try は作成していません/);
   const next = context.split('\n').at(-1);
-  assert.equal(next, `/task @${path.join(project.dir, 'issues', '0001.md')} 索引を張る`);
-  assert.equal(readDoc(project, 'task', 2), null);
-  assert.match(readDoc(project, 'issue', 1).body, /\/task 索引を張る/);
+  assert.equal(next, `/try @${path.join(project.dir, 'issues', '0001.md')} 索引を張る`);
+  assert.equal(readDoc(project, 'try', 2), null);
+  assert.match(readDoc(project, 'issue', 1).body, /\/try 索引を張る/);
 
-  assert.match(say('d', next), /Task #2 を作成/);
-  assert.equal(readDoc(project, 'task', 2).meta.issue, 1);
+  assert.match(say('d', next), /Try #2 を作成/);
+  assert.equal(readDoc(project, 'try', 2).meta.issue, 1);
 });
 
-test('Task のチャットで /issue すると、別チャット用の入力を案内する', () => {
+test('Try のチャットで /issue すると、別チャット用の入力を案内する', () => {
   const project = openProject(repo);
   const context = say('d', '/issue 索引の相談');
   assert.match(context, /Issue は作成していません/);
   const next = context.split('\n').at(-1);
-  assert.equal(next, `/issue @${path.join(project.dir, 'tasks', '0002.md')} 索引の相談`);
+  assert.equal(next, `/issue @${path.join(project.dir, 'tries', '0002.md')} 索引の相談`);
   assert.equal(readDoc(project, 'issue', 3), null);
 
-  assert.match(say('e', next), /Issue #3 を作成[\s\S]*tasks\/0002\.md/);
+  assert.match(say('e', next), /Issue #3 を作成[\s\S]*tries\/0002\.md/);
   const { meta } = readDoc(project, 'issue', 3);
-  assert.deepEqual([meta.title, meta.task, meta.parent], ['索引の相談', 2, null]);
+  assert.deepEqual([meta.title, meta.try, meta.parent], ['索引の相談', 2, null]);
 });
 
 test('別セッションから開始されたチャットは、指示どおりに紐付く', () => {
@@ -144,7 +144,11 @@ test('インストールは既存の設定を残し、2回目は何もしない'
   fs.mkdirSync(path.dirname(settings), { recursive: true });
   const existing = { theme: 'dark', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } };
   fs.writeFileSync(settings, JSON.stringify(existing));
+  const old = path.join(process.env.CLAUDE_CONFIG_DIR, 'skills', 'task', 'SKILL.md');
+  fs.mkdirSync(path.dirname(old), { recursive: true });
+  fs.writeFileSync(old, '<!-- focus-skill -->');
   apply(plan());
+  assert.equal(fs.existsSync(path.dirname(old)), false);
   const after = JSON.parse(fs.readFileSync(settings, 'utf8'));
   assert.equal(after.theme, 'dark');
   assert.equal(after.hooks.Stop.length, 2);
@@ -158,7 +162,7 @@ test('Web API は一覧を返し、外部の Host は拒否する', async () => 
   const port = await listen(server, 0);
   const data = await (await fetch(`http://127.0.0.1:${port}/api/summary`)).json();
   assert.equal(data.issues.length, 4);
-  assert.equal(data.tasks.length, 2);
+  assert.equal(data.tries.length, 2);
   const status = await new Promise((resolve) => {
     import('node:http').then(({ get }) =>
       get({ port, path: '/api/summary', headers: { host: 'evil.example' } }, (res) => resolve(res.statusCode)));

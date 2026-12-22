@@ -7,7 +7,7 @@ import { openProject } from '../src/store.js';
 
 const HELP = `使い方: focus [--port 4747] [--yes]
 
-このフォルダの Issue と Task を表示するローカル Web サーバーを起動します。
+このフォルダの Issue と Try を表示するローカル Web サーバーを起動します。
   --port     ポート番号(使用中なら次の番号)
   --yes      確認せずにスキルとフックをインストール`;
 

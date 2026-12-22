@@ -6,7 +6,8 @@ import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SKILLS = ['issue', 'task'];
+const SKILLS = ['issue', 'try'];
+const RETIRED = ['task']; // 以前の名前。focus が入れたものだけ削除する
 const EVENTS = ['UserPromptSubmit', 'Stop'];
 const MARKER = '<!-- focus-skill -->';
 
@@ -34,6 +35,9 @@ export function plan() {
     return { to, source, current };
   }).filter((s) => s.current !== s.source);
 
+  const retired = RETIRED.map((name) => path.join(claudeDir(), 'skills', name, 'SKILL.md'))
+    .filter((file) => read(file)?.includes(MARKER));
+
   const settingsPath = path.join(claudeDir(), 'settings.json');
   const before = read(settingsPath);
   const settings = JSON.parse(before || '{}');
@@ -49,10 +53,18 @@ export function plan() {
     settings.hooks[event] = [...others, { hooks: [{ type: 'command', command: command(), timeout: 30 }] }];
     changed = true;
   }
-  return { skills, settingsPath, before, settings: changed ? settings : null };
+  return { skills, retired, settingsPath, before, settings: changed ? settings : null };
 }
 
-export function apply({ skills, settingsPath, before, settings }) {
+export function apply({ skills, retired, settingsPath, before, settings }) {
+  for (const file of retired) {
+    fs.rmSync(file);
+    try {
+      fs.rmdirSync(path.dirname(file));
+    } catch {
+      // 他のファイルがあれば残す
+    }
+  }
   for (const { to, source } of skills) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.writeFileSync(to, source);
@@ -66,10 +78,11 @@ export function apply({ skills, settingsPath, before, settings }) {
 
 export async function install({ yes = false } = {}) {
   const changes = plan();
-  if (!changes.skills.length && !changes.settings) return true;
+  if (!changes.skills.length && !changes.retired.length && !changes.settings) return true;
 
   console.log('focus のスキルとフックをインストール(更新)します:');
   for (const s of changes.skills) console.log(`  スキル: ${s.to}`);
+  for (const file of changes.retired) console.log(`  削除: ${file}`);
   if (changes.settings) console.log(`  フック: ${changes.settingsPath} に追加(元のファイルは .focus-backup に保存)`);
 
   if (!yes) {

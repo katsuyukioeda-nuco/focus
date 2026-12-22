@@ -1,4 +1,4 @@
-// Claude Code のフック。/issue /task を始めたセッションの発言と返答を追記する。
+// Claude Code のフック。/issue /try を始めたセッションの発言と返答を追記する。
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import {
@@ -9,10 +9,10 @@ const USER = '👤';
 const ASSISTANT = '🤖';
 // 人の発言ではない自動投稿
 const AUTOMATED = /^<(agent-message|task-notification|side-sessions-event|ci-monitor-event|system-reminder)\b/;
-const COMMAND = /^\/(issue|task)(?=\s|$)([\s\S]*)$/;
+const COMMAND = /^\/(issue|try)(?=\s|$)([\s\S]*)$/;
 
 // 別セッションから開始されたチャットでは、最初の入力がこの前置きに包まれて届く
-const HANDOFF = /Task \(from the session that started this one\):\s*\/(issue|task) attach #?(\d+)\s*$/;
+const HANDOFF = /Task \(from the session that started this one\):\s*\/(issue|try) attach #?(\d+)\s*$/;
 
 /** フックに紐付け指示が届かなかった場合に、会話ログの最初の指示から紐付ける */
 function adopt(project, input) {
@@ -41,7 +41,7 @@ function adopt(project, input) {
 }
 
 const hash = (text) => createHash('sha1').update(text.trim()).digest('hex');
-const label = (type, id) => `${type === 'issue' ? 'Issue' : 'Task'} #${id}`;
+const label = (type, id) => `${type === 'issue' ? 'Issue' : 'Try'} #${id}`;
 const titleFrom = (text) => text.trim().split('\n')[0].slice(0, 60);
 
 export function onPrompt(input) {
@@ -99,30 +99,30 @@ export function onPrompt(input) {
   }
 
   if (type === 'issue') {
-    const taskRef = args.match(/tasks\/0*(\d+)\.md/);
-    let title = titleFrom(args.replace(/@?\S*tasks\/\d+\.md/g, ' '));
+    const tryRef = args.match(/tries\/0*(\d+)\.md/);
+    let title = titleFrom(args.replace(/@?\S*tries\/\d+\.md/g, ' '));
 
-    // Task は作業の場。相談は別のチャットで始めてもらう。
-    if (state?.type === 'task') {
+    // Try は作業の場。相談は別のチャットで始めてもらう。
+    if (state?.type === 'try') {
       state.turn = [];
       writeSession(project, input.session_id, state);
-      record('task', state.id);
-      const next = `/issue @${docPath(project, 'task', state.id)}${title ? ` ${title}` : ''}`;
+      record('try', state.id);
+      const next = `/issue @${docPath(project, 'try', state.id)}${title ? ` ${title}` : ''}`;
       return [
-        `[focus] ここは ${label('task', state.id)} のチャットなので、Issue は作成していません。このチャットではその相談を始めないこと。`,
+        `[focus] ここは ${label('try', state.id)} のチャットなので、Issue は作成していません。このチャットではその相談を始めないこと。`,
         '別の新しいチャットで開始するようユーザーに案内し、次の入力をコードブロックでそのまま表示してください。',
         next,
       ].join('\n');
     }
 
     const parent = state?.type === 'issue' ? state.id : null;
-    const task = taskRef && readDoc(project, 'task', Number(taskRef[1]));
-    if (!title && task) title = task.meta.title;
-    const doc = createDoc(project, 'issue', { title, parent, ...(task && { task: task.meta.id }) });
+    const source = tryRef && readDoc(project, 'try', Number(tryRef[1]));
+    if (!title && source) title = source.meta.title;
+    const doc = createDoc(project, 'issue', { title, parent, ...(source && { try: source.meta.id }) });
     if (parent === null) {
       bind(doc.id);
       record('issue', doc.id);
-      const related = task ? `\n関連Task: ${docPath(project, 'task', task.meta.id)} を読んでください。` : '';
+      const related = source ? `\n関連Try: ${docPath(project, 'try', source.meta.id)} を読んでください。` : '';
       return `[focus] ${label('issue', doc.id)} を作成しました。以降の発言と返答は自動で ${docPath(project, 'issue', doc.id)} に追記されます(自分で書き込まないこと)。${related}`;
     }
     // サブIssue: このセッションは親のまま。フォーク先で attach する。
@@ -137,7 +137,7 @@ export function onPrompt(input) {
     ].join('\n');
   }
 
-  // task
+  // try
   const issueRef = args.match(/issues\/0*(\d+)\.md/) || args.match(/(?:^|\s)#(\d+)\b/);
   let title = titleFrom(args.replace(/@?\S*issues\/\d+\.md|(^|\s)#\d+\b/g, ' '));
 
@@ -147,9 +147,9 @@ export function onPrompt(input) {
     writeSession(project, input.session_id, state);
     record('issue', state.id);
     const target = issueRef && readDoc(project, 'issue', Number(issueRef[1])) ? Number(issueRef[1]) : state.id;
-    const next = `/task @${docPath(project, 'issue', target)}${title ? ` ${title}` : ''}`;
+    const next = `/try @${docPath(project, 'issue', target)}${title ? ` ${title}` : ''}`;
     return [
-      `[focus] ここは ${label('issue', state.id)} のチャットなので、Task は作成していません。このチャットでは作業を始めないこと。`,
+      `[focus] ここは ${label('issue', state.id)} のチャットなので、Try は作成していません。このチャットでは作業を始めないこと。`,
       '別の新しいチャットで開始するようユーザーに案内し、次の入力をコードブロックでそのまま表示してください。',
       next,
     ].join('\n');
@@ -158,15 +158,15 @@ export function onPrompt(input) {
   let issue = issueRef ? Number(issueRef[1]) : null;
   if (issue !== null && !readDoc(project, 'issue', issue)) issue = null;
   if (!title && issue !== null) title = readDoc(project, 'issue', issue).meta.title;
-  const doc = createDoc(project, 'task', { title, issue, branch: '', worktree: '' });
+  const doc = createDoc(project, 'try', { title, issue, branch: '', worktree: '' });
   bind(doc.id);
-  record('task', doc.id);
+  record('try', doc.id);
   const lines = [
-    `[focus] ${label('task', doc.id)} を作成しました。以降の発言と返答は自動で ${docPath(project, 'task', doc.id)} に追記されます(自分で書き込まないこと)。`,
+    `[focus] ${label('try', doc.id)} を作成しました。以降の発言と返答は自動で ${docPath(project, 'try', doc.id)} に追記されます(自分で書き込まないこと)。`,
   ];
   if (issue !== null) lines.push(`関連Issue: ${docPath(project, 'issue', issue)} を読んでください。`);
   if (git(input.cwd, ['rev-parse', '--is-inside-work-tree']) === 'true') {
-    lines.push(`作業はメインとは別のワークツリーで行うこと。まだメインのフォルダにいる場合は、ファイルを変更する前にワークツリー(ブランチ名 focus/task-${doc.id})を作って移動する。`);
+    lines.push(`作業はメインとは別のワークツリーで行うこと。まだメインのフォルダにいる場合は、ファイルを変更する前にワークツリー(ブランチ名 focus/try-${doc.id})を作って移動する。`);
   }
   return lines.join('\n');
 }
@@ -211,7 +211,7 @@ export function onStop(input) {
   }
 
   const meta = {};
-  if (state.type === 'task') {
+  if (state.type === 'try') {
     const branch = git(input.cwd, ['branch', '--show-current']);
     const top = git(input.cwd, ['rev-parse', '--show-toplevel']);
     // メインのフォルダにいる間はブランチもワークツリーも記録しない

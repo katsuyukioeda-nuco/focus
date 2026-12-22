@@ -14,7 +14,7 @@ export function summary(project) {
       }
       return { ...meta, path: docPath(project, type, meta.id) };
     });
-  return { folder: project.folder, dir: project.dir, issues: collect('issue'), tasks: collect('task'), activity };
+  return { folder: project.folder, dir: project.dir, issues: collect('issue'), tries: collect('try'), activity };
 }
 
 // ブラウザは http のページから file:// を開けないので、サーバー側で開く
@@ -48,7 +48,7 @@ export function createServer(project, opener = openFolder) {
     }
     if (pathname === '/') return send(200, 'text/html', fs.readFileSync(page));
     if (pathname === '/api/summary') return send(200, 'application/json', JSON.stringify(summary(project)));
-    const match = pathname.match(/^\/api\/(issue|task)\/(\d+)$/);
+    const match = pathname.match(/^\/api\/(issue|try)\/(\d+)$/);
     const doc = match && readDoc(project, match[1], Number(match[2]));
     if (doc) return send(200, 'application/json', JSON.stringify(doc));
     return send(404, 'text/plain', 'not found');

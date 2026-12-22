@@ -31,7 +31,7 @@ export function openProject(cwd) {
 }
 
 function ensureProject(project) {
-  for (const sub of ['issues', 'tasks', 'sessions']) {
+  for (const sub of ['issues', 'tries', 'sessions']) {
     fs.mkdirSync(path.join(project.dir, sub), { recursive: true, mode: 0o700 });
   }
   const meta = path.join(project.dir, 'project.json');
@@ -68,7 +68,8 @@ export function parse(text) {
 }
 
 const pad = (n) => String(n).padStart(4, '0');
-export const docPath = (project, type, id) => path.join(project.dir, `${type}s`, `${pad(id)}.md`);
+const folderOf = (type) => (type === 'try' ? 'tries' : 'issues');
+export const docPath = (project, type, id) => path.join(project.dir, folderOf(type), `${pad(id)}.md`);
 
 export function readDoc(project, type, id) {
   try {
@@ -81,7 +82,7 @@ export function readDoc(project, type, id) {
 export function listDocs(project, type) {
   let names = [];
   try {
-    names = fs.readdirSync(path.join(project.dir, `${type}s`));
+    names = fs.readdirSync(path.join(project.dir, folderOf(type)));
   } catch {
     return [];
   }
