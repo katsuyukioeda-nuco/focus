@@ -11,15 +11,46 @@ const ASSISTANT = '🤖';
 const AUTOMATED = /^<(agent-message|task-notification|side-sessions-event|ci-monitor-event|system-reminder)\b/;
 const COMMAND = /^\/(issue|task)(?=\s|$)([\s\S]*)$/;
 
+// 別セッションから開始されたチャットでは、最初の入力がこの前置きに包まれて届く
+const HANDOFF = /Task \(from the session that started this one\):\s*\/(issue|task) attach #?(\d+)\s*$/;
+
+/** フックに紐付け指示が届かなかった場合に、会話ログの最初の指示から紐付ける */
+function adopt(project, input) {
+  let lines;
+  try {
+    lines = fs.readFileSync(input.transcript_path, 'utf8').split('\n');
+  } catch {
+    return null;
+  }
+  for (const line of lines.reverse()) {
+    if (!line.includes('attach')) continue;
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const content = row.message?.content;
+    const match = row.type === 'user' && row.promptSource === 'sdk' && typeof content === 'string' && content.match(HANDOFF);
+    if (!match || !readDoc(project, match[1], Number(match[2]))) continue;
+    const state = { type: match[1], id: Number(match[2]), turn: [] };
+    writeSession(project, input.session_id, state);
+    return state;
+  }
+  return null;
+}
+
 const hash = (text) => createHash('sha1').update(text.trim()).digest('hex');
 const label = (type, id) => `${type === 'issue' ? 'Issue' : 'Task'} #${id}`;
 const titleFrom = (text) => text.trim().split('\n')[0].slice(0, 60);
 
 export function onPrompt(input) {
-  const prompt = (input.prompt || '').trim();
+  let prompt = (input.prompt || '').trim();
   if (!prompt) return null;
+  const handoff = prompt.match(HANDOFF);
+  if (handoff) prompt = `/${handoff[1]} attach ${handoff[2]}`;
   const project = openProject(input.cwd);
-  let state = readSession(project, input.session_id);
+  let state = readSession(project, input.session_id) || (handoff ? null : adopt(project, input));
   const command = prompt.match(COMMAND);
 
   if (!command) {
@@ -160,7 +191,7 @@ function turnTexts(transcriptPath) {
 
 export function onStop(input) {
   const project = openProject(input.cwd);
-  const state = readSession(project, input.session_id);
+  const state = readSession(project, input.session_id) || adopt(project, input);
   if (!state) return;
   const seen = new Set(state.turn);
   const fresh = [];

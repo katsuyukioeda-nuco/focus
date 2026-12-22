@@ -112,6 +112,21 @@ test('Task のチャットで /issue すると、別チャット用の入力を�
   assert.deepEqual([meta.title, meta.task, meta.parent], ['索引の相談', 2, null]);
 });
 
+test('別セッションから開始されたチャットは、指示どおりに紐付く', () => {
+  const project = openProject(repo);
+  const wrapped = '<system-reminder>\nx\n</system-reminder>\n\nTask (from the session that started this one):\n/issue attach 3';
+  assert.match(say('f', wrapped), /Issue #3 に紐付けました/);
+
+  // フックに届かなくても、会話ログから紐付けてサブIssueを作れる
+  const transcript = path.join(temp, 'fork.jsonl');
+  fs.writeFileSync(transcript, JSON.stringify({ type: 'user', promptSource: 'sdk', message: { content: wrapped } }));
+  const context = hook({
+    hook_event_name: 'UserPromptSubmit', session_id: 'g', cwd: repo, transcript_path: transcript, prompt: '/issue さらに分岐',
+  });
+  assert.match(context, /attach 4/);
+  assert.equal(readDoc(project, 'issue', 4).meta.parent, 3);
+});
+
 test('壊れた入力でもフックは失敗しない', () => {
   execFileSync(process.execPath, [bin, 'hook'], { input: 'not json', stdio: ['pipe', 'pipe', 'ignore'] });
 });
@@ -134,7 +149,7 @@ test('Web API は一覧を返し、外部の Host は拒否する', async () => 
   const server = createServer(openProject(repo), (dir) => opened.push(dir));
   const port = await listen(server, 0);
   const data = await (await fetch(`http://127.0.0.1:${port}/api/summary`)).json();
-  assert.equal(data.issues.length, 3);
+  assert.equal(data.issues.length, 4);
   assert.equal(data.tasks.length, 2);
   const status = await new Promise((resolve) => {
     import('node:http').then(({ get }) =>
