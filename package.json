@@ -1,0 +1,10 @@
+{
+  "name": "focus",
+  "version": "0.1.0",
+  "description": "会話(Issue)と作業(Task)をMarkdownで残すCLI",
+  "type": "module",
+  "bin": { "focus": "bin/focus.js" },
+  "files": ["bin", "src", "skills"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}
