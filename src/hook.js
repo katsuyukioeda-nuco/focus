@@ -16,6 +16,10 @@ const COMMAND = /^\/(issue|try)(?=\s|$)([\s\S]*)$/;
 // 別セッションから開始されたチャットでは、最初の入力がこの前置きに包まれて届く
 const HANDOFF = /Task \(from the session that started this one\):\s*\/(issue|try) attach #?(\d+)\s*$/;
 
+/** 内容が固まったらセッション名を直してもらう */
+const titleGuide = (type, id) =>
+  `${label(type, id)} の内容が固まった時点で、mcp__ccd_session_mgmt__set_session_title ツールが使えるなら session_id "self" でセッションのタイトルを「${label(type, id)} 内容の要約」に直す。`;
+
 /** フックに紐付け指示が届かなかった場合に、会話ログの最初の指示から紐付ける */
 function adopt(project, input) {
   let lines;
@@ -87,7 +91,7 @@ export function onPrompt(input) {
     if (!readDoc(project, type, id)) return `[focus] ${label(type, id)} が見つかりません。ユーザーに伝えてください。`;
     bind(id);
     record(type, id);
-    return `[focus] このセッションを ${label(type, id)} に紐付けました。内容: ${docPath(project, type, id)} を読んでから短く応答してください。`;
+    return `[focus] このセッションを ${label(type, id)} に紐付けました。内容: ${docPath(project, type, id)} を読んでから短く応答してください。\n${titleGuide(type, id)}`;
   }
 
   const close = args.match(/^close(?:\s+#?(\d+))?$/);
@@ -130,7 +134,7 @@ export function onPrompt(input) {
       bind(doc.id);
       record('issue', doc.id);
       const related = source ? `\n関連Try: ${docPath(project, 'try', source.meta.id)} を読んでください。` : '';
-      return `[focus] ${label('issue', doc.id)} を作成しました。以降の発言と返答は自動で ${docPath(project, 'issue', doc.id)} に追記されます(自分で書き込まないこと)。${related}`;
+      return `[focus] ${label('issue', doc.id)} を作成しました。以降の発言と返答は自動で ${docPath(project, 'issue', doc.id)} に追記されます(自分で書き込まないこと)。${related}\n${titleGuide('issue', doc.id)}`;
     }
     // サブIssue: このセッションは親のまま。フォーク先で attach する。
     state.turn = [];
@@ -170,6 +174,7 @@ export function onPrompt(input) {
   record('try', doc.id);
   const lines = [
     `[focus] ${label('try', doc.id)} を作成しました。以降の発言と返答は自動で ${docPath(project, 'try', doc.id)} に追記されます(自分で書き込まないこと)。`,
+    titleGuide('try', doc.id),
   ];
   if (issue !== null) lines.push(`関連Issue: ${docPath(project, 'issue', issue)} を読んでください。`);
   if (git(input.cwd, ['rev-parse', '--is-inside-work-tree']) === 'true') {
