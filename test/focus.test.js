@@ -114,6 +114,12 @@ test('Try のチャットで /issue すると、別チャット用の入力を�
   assert.deepEqual([meta.title, meta.try, meta.parent], ['索引の相談', 4, null]);
 });
 
+test('別チャット用の案内には、長い入力や複数行の入力も全文を入れる', () => {
+  const text = `${'長い相談。'.repeat(20)}\n2行目`;
+  assert.ok(say('a', `/try ${text}`).endsWith(` ${text}`));
+  assert.ok(say('d', `/issue ${text}`).endsWith(` ${text}`));
+});
+
 test('別セッションから開始されたチャットは、指示どおりに紐付く', () => {
   const project = openProject(repo);
   const wrapped = '<system-reminder>\nx\n</system-reminder>\n\nTask (from the session that started this one):\n/issue attach 5';
