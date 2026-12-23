@@ -30,7 +30,7 @@ export function openProject(cwd) {
   return { id, folder, dir };
 }
 
-function ensureProject(project) {
+export function ensureProject(project) {
   for (const sub of ['issues', 'tries', 'sessions']) {
     fs.mkdirSync(path.join(project.dir, sub), { recursive: true, mode: 0o700 });
   }
