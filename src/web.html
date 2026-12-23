@@ -40,8 +40,8 @@
 <label class="muted"><input type="checkbox" id="show-closed" autocomplete="off"> クローズ分も表示</label>
 <main>
   <div>
-    <h2>Issue</h2><div id="issues"></div>
-    <h2>その他の Try</h2><div id="tries"></div>
+    <h2>📋 Issue</h2><div id="issues"></div>
+    <h2>💪 その他の Try</h2><div id="tries"></div>
   </div>
   <div id="detail" hidden></div>
 </main>
@@ -54,6 +54,7 @@ const el = (tag, text, cls) => {
   return node;
 };
 let last = '';
+const ICON = { issue: '📋', try: '💪' };
 
 async function show(type, id) {
   const res = await fetch(`/api/${type}/${id}`);
@@ -61,12 +62,12 @@ async function show(type, id) {
   const { meta, body } = await res.json();
   const info = Object.entries(meta).filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${k}: ${v}`);
   $('detail').hidden = false;
-  $('detail').replaceChildren(el('h2', `#${meta.id} ${meta.title || '(無題)'}`), el('div', info.join(' / '), 'muted'), el('pre', body));
+  $('detail').replaceChildren(el('h2', `${ICON[type]} #${meta.id} ${meta.title || '(無題)'}`), el('div', info.join(' / '), 'muted'), el('pre', body));
 }
 
 function row(doc, depth = 0, extra = '') {
   const name = doc.type === 'try' ? `Try #${doc.id}` : `#${doc.id}`;
-  const node = el('button', `${depth ? '└ ' : ''}${name} ${doc.title || '(無題)'}${extra}`, doc.status === 'closed' ? 'closed' : '');
+  const node = el('button', `${depth ? '└ ' : ''}${ICON[doc.type]} ${name} ${doc.title || '(無題)'}${extra}`, doc.status === 'closed' ? 'closed' : '');
   node.style.paddingLeft = `${4 + depth * 20}px`;
   node.onclick = () => show(doc.type, doc.id);
   return node;
@@ -83,8 +84,8 @@ async function refresh() {
 
   const open = (list) => list.filter((d) => d.status !== 'closed').length;
   $('stats').replaceChildren(...[
-    ['未完了 Issue', `${open(data.issues)} / ${data.issues.length}`],
-    ['未完了 Try', `${open(data.tries)} / ${data.tries.length}`],
+    [`未完了 ${ICON.issue} Issue`, `${open(data.issues)} / ${data.issues.length}`],
+    [`未完了 ${ICON.try} Try`, `${open(data.tries)} / ${data.tries.length}`],
     ['今日の発言と返答', data.activity[today] || 0],
   ].map(([name, value]) => {
     const box = el('div', name, 'stat');
@@ -129,7 +130,7 @@ async function refresh() {
   $('issues').replaceChildren(...(issueRows.length ? issueRows : [el('div', 'ありません。', 'muted')]));
   // 非表示の Issue の未完了 Try もここに残す
   const tryRows = tries.filter((t) => !nested.has(t.id))
-    .map((t) => row(t, 0, `${t.issue ? `  ← Issue #${t.issue}` : ''}${branch(t)}`));
+    .map((t) => row(t, 0, `${t.issue ? `  ← ${ICON.issue} Issue #${t.issue}` : ''}${branch(t)}`));
   $('tries').replaceChildren(...(tryRows.length ? tryRows : [el('div', 'ありません。', 'muted')]));
 }
 
