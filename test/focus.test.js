@@ -88,6 +88,25 @@ test('Try は Issue と紐付き、ワークツリーでも同じ保存先にな
   );
 });
 
+test('サブモジュールとそのワークツリーは親と同じ保存先になる', () => {
+  const lib = path.join(temp, 'lib');
+  const run = (cwd, ...args) =>
+    execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { stdio: 'ignore' });
+  fs.mkdirSync(lib);
+  run(lib, 'init', '-b', 'main');
+  run(lib, 'commit', '--allow-empty', '-m', 'init');
+  const parent = path.join(temp, 'parent');
+  fs.mkdirSync(parent);
+  run(parent, 'init', '-b', 'main');
+  run(parent, '-c', 'protocol.file.allow=always', 'submodule', 'add', lib, 'vendor/lib');
+
+  const sub = path.join(parent, 'vendor', 'lib');
+  const subWorktree = path.join(temp, 'sub-wt');
+  run(sub, 'worktree', 'add', '-b', 'x', subWorktree);
+  assert.equal(openProject(sub).folder, parent);
+  assert.equal(openProject(subWorktree).folder, parent);
+});
+
 test('Issue のチャットで /try すると、別チャット用の入力を案内する', () => {
   const project = openProject(repo);
   const context = say('a', '/try 索引を張る');
