@@ -157,6 +157,22 @@ test('別セッションから開始されたチャットは、指示どおり�
   assert.equal(readDoc(project, 'issue', 8).meta.parent, 6);
 });
 
+test('題名を変更できる', () => {
+  const project = openProject(repo);
+  assert.match(say('a', '/issue rename 検索の高速化'), /Issue #1 の題名を「検索の高速化」に変更[\s\S]*set_session_title/);
+  assert.equal(readDoc(project, 'issue', 1).meta.title, '検索の高速化');
+
+  const other = say('a', '/try rename #3 索引の追加');
+  assert.match(other, /Try #3 の題名を「索引の追加」に変更/);
+  assert.doesNotMatch(other, /set_session_title/);
+  assert.equal(readDoc(project, 'try', 3).meta.title, '索引の追加');
+
+  assert.match(say('a', '/issue rename'), /新しい題名がありません/);
+  assert.match(say('a', '/try rename 名前'), /番号を「#番号」で指定/);
+  assert.match(say('a', '/issue rename #99 名前'), /見つかりません/);
+  assert.equal(readDoc(project, 'issue', 1).meta.title, '検索の高速化');
+});
+
 test('番号を指定してクローズできる', () => {
   const project = openProject(repo);
   const context = say('h', '/issue close #2');

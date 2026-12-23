@@ -111,6 +111,24 @@ export function onPrompt(input) {
     return lines.join('\n');
   }
 
+  const rename = args.match(/^rename(?:\s+#(\d+))?(?:\s+([\s\S]*))?$/);
+  if (rename) {
+    const id = rename[1] ? Number(rename[1]) : state?.type === type ? state.id : null;
+    const title = titleFrom(rename[2] || '');
+    if (id === null) return `[focus] このセッションに紐付く ${type} はありません。番号を「#番号」で指定するようユーザーに伝えてください。`;
+    if (!readDoc(project, type, id)) return `[focus] ${label(type, id)} が見つかりません。ユーザーに伝えてください。`;
+    if (!title) return `[focus] 新しい題名がありません。「/${type} rename 新しい題名」と入力するようユーザーに伝えてください。`;
+    updateDoc(project, type, id, { meta: { title } });
+    if (state) {
+      state.turn = [];
+      writeSession(project, input.session_id, state);
+      record(state.type, state.id);
+    }
+    const done = `[focus] ${label(type, id)} の題名を「${title}」に変更しました。`;
+    if (state?.type !== type || state.id !== id) return done;
+    return `${done}\nmcp__ccd_session_mgmt__set_session_title ツールが使えるなら session_id "self" でセッションのタイトルを「${label(type, id)} ${title}」に直す。`;
+  }
+
   const close = args.match(/^close(?:\s+#?(\d+))?$/);
   if (close) {
     const id = close[1] ? Number(close[1]) : state?.type === type ? state.id : null;
