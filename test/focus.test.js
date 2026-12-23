@@ -77,7 +77,7 @@ test('Try は Issue と紐付き、ワークツリーでも同じ保存先にな
   git('worktree', 'add', '-b', 'focus/try-1', worktree);
   assert.equal(openProject(worktree).dir, openProject(repo).dir);
   stop('c', '追加しました', { cwd: worktree });
-  say('c', '/try close', worktree);
+  assert.match(say('c', '/try close', worktree), /アーカイブを提案/);
 
   const { meta } = readDoc(openProject(repo), 'try', 1);
   assert.deepEqual(
@@ -129,7 +129,9 @@ test('別セッションから開始されたチャットは、指示どおり�
 
 test('番号を指定してクローズできる', () => {
   const project = openProject(repo);
-  assert.match(say('h', '/issue close #2'), /Issue #2 をクローズ/);
+  const context = say('h', '/issue close #2');
+  assert.match(context, /Issue #2 をクローズ/);
+  assert.doesNotMatch(context, /アーカイブ/);
   assert.equal(readDoc(project, 'issue', 2).meta.status, 'closed');
   assert.match(say('h', '/issue close 99'), /見つかりません/);
   assert.equal(readDoc(project, 'issue', 5), null);

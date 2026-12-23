@@ -106,7 +106,10 @@ export function onPrompt(input) {
       writeSession(project, input.session_id, state);
       record(state.type, state.id);
     }
-    return `[focus] ${label(type, id)} をクローズしました。`;
+    const done = `[focus] ${label(type, id)} をクローズしました。`;
+    // 別のチャットの分を番号で閉じた場合は、このセッションはまだ使う
+    if (state?.type !== type || state.id !== id) return done;
+    return `${done}\nこのセッションのアーカイブを提案すること。ユーザーが同意したら、mcp__ccd_session_mgmt__archive_session ツールが使えるなら session_id "self" で呼び出す。未コミットの変更があれば、提案と一緒に伝える。`;
   }
 
   if (type === 'issue') {
