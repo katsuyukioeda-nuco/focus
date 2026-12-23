@@ -119,14 +119,15 @@ export function onPrompt(input) {
 
   if (type === 'issue') {
     const tryRef = args.match(/tries\/0*(\d+)\.md/);
-    let title = titleFrom(args.replace(/@?\S*tries\/\d+\.md/g, ' '));
+    const text = args.replace(/@?\S*tries\/\d+\.md/g, ' ').trim();
+    let title = titleFrom(text);
 
     // Try は作業の場。相談は別のチャットで始めてもらう。
     if (state?.type === 'try') {
       state.turn = [];
       writeSession(project, input.session_id, state);
       record('try', state.id);
-      const next = `/issue @${docPath(project, 'try', state.id)}${title ? ` ${title}` : ''}`;
+      const next = `/issue @${docPath(project, 'try', state.id)}${text ? ` ${text}` : ''}`;
       return [
         `[focus] ここは ${label('try', state.id)} のチャットなので、Issue は作成していません。このチャットではその相談を始めないこと。`,
         '別の新しいチャットで開始するようユーザーに案内し、次の入力をコードブロックでそのまま表示してください。',
@@ -158,7 +159,8 @@ export function onPrompt(input) {
 
   // try
   const issueRef = args.match(/issues\/0*(\d+)\.md/) || args.match(/(?:^|\s)#(\d+)\b/);
-  let title = titleFrom(args.replace(/@?\S*issues\/\d+\.md|(^|\s)#\d+\b/g, ' '));
+  const text = args.replace(/@?\S*issues\/\d+\.md|(^|\s)#\d+\b/g, ' ').trim();
+  let title = titleFrom(text);
 
   // Issue は会話の場。作業は別のチャットで始めてもらう。
   if (state?.type === 'issue') {
@@ -166,7 +168,7 @@ export function onPrompt(input) {
     writeSession(project, input.session_id, state);
     record('issue', state.id);
     const target = issueRef && readDoc(project, 'issue', Number(issueRef[1])) ? Number(issueRef[1]) : state.id;
-    const next = `/try @${docPath(project, 'issue', target)}${title ? ` ${title}` : ''}`;
+    const next = `/try @${docPath(project, 'issue', target)}${text ? ` ${text}` : ''}`;
     return [
       `[focus] ここは ${label('issue', state.id)} のチャットなので、Try は作成していません。このチャットでは作業を始めないこと。`,
       '別の新しいチャットで開始するようユーザーに案内し、次の入力をコードブロックでそのまま表示してください。',
