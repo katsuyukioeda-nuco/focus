@@ -37,10 +37,11 @@
 <div class="stats" id="stats"></div>
 <h2>直近30日の活動(発言と返答の数)</h2>
 <div class="chart" id="chart"></div>
+<label class="muted"><input type="checkbox" id="show-closed" autocomplete="off"> クローズ分も表示</label>
 <main>
   <div>
     <h2>Issue</h2><div id="issues"></div>
-    <h2>Try</h2><div id="tries"></div>
+    <h2>その他の Try</h2><div id="tries"></div>
   </div>
   <div id="detail" hidden></div>
 </main>
@@ -64,7 +65,8 @@ async function show(type, id) {
 }
 
 function row(doc, depth = 0, extra = '') {
-  const node = el('button', `${depth ? '└ ' : ''}#${doc.id} ${doc.title || '(無題)'}${extra}`, doc.status === 'closed' ? 'closed' : '');
+  const name = doc.type === 'try' ? `Try #${doc.id}` : `#${doc.id}`;
+  const node = el('button', `${depth ? '└ ' : ''}${name} ${doc.title || '(無題)'}${extra}`, doc.status === 'closed' ? 'closed' : '');
   node.style.paddingLeft = `${4 + depth * 20}px`;
   node.onclick = () => show(doc.type, doc.id);
   return node;
@@ -103,19 +105,38 @@ async function refresh() {
     return bar;
   }));
 
+  const visible = (d) => $('show-closed').checked || d.status !== 'closed';
+  const tries = data.tries.filter(visible);
+  const branch = (t) => (t.branch ? `  [${t.branch}]` : '');
   const issueRows = [];
+  const nested = new Set();
   const walk = (parent, depth) => {
     for (const issue of data.issues.filter((i) => i.parent === parent)) {
+      // 非表示の Issue は飛ばし、未完了のサブIssueは一段上げて残す
+      if (!visible(issue)) {
+        walk(issue.id, depth);
+        continue;
+      }
       issueRows.push(row(issue, depth));
+      for (const t of tries.filter((t) => t.issue === issue.id)) {
+        nested.add(t.id);
+        issueRows.push(row(t, depth + 1, branch(t)));
+      }
       walk(issue.id, depth + 1);
     }
   };
   walk(null, 0);
-  $('issues').replaceChildren(...(issueRows.length ? issueRows : [el('div', 'まだありません。', 'muted')]));
-  const tryRows = data.tries.map((t) =>
-    row(t, 0, `${t.issue ? `  ← Issue #${t.issue}` : ''}${t.branch ? `  [${t.branch}]` : ''}`));
-  $('tries').replaceChildren(...(tryRows.length ? tryRows : [el('div', 'まだありません。', 'muted')]));
+  $('issues').replaceChildren(...(issueRows.length ? issueRows : [el('div', 'ありません。', 'muted')]));
+  // 非表示の Issue の未完了 Try もここに残す
+  const tryRows = tries.filter((t) => !nested.has(t.id))
+    .map((t) => row(t, 0, `${t.issue ? `  ← Issue #${t.issue}` : ''}${branch(t)}`));
+  $('tries').replaceChildren(...(tryRows.length ? tryRows : [el('div', 'ありません。', 'muted')]));
 }
+
+$('show-closed').onchange = () => {
+  last = '';
+  refresh();
+};
 
 for (const id of ['folder', 'dir']) {
   $(id).onclick = (event) => {
