@@ -15,10 +15,12 @@ export function git(cwd, args) {
   }
 }
 
-/** ワークツリーからでもメインのフォルダを返す。Git管理外ならそのまま。 */
+/** ワークツリーやサブモジュールからでもメインのフォルダを返す。Git管理外ならそのまま。 */
 export function mainFolder(cwd) {
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-  if (common && path.basename(common) === '.git') return path.dirname(common);
+  // サブモジュール(<親>/.git/modules/<名前>)は一番外側の親にまとめる
+  const main = common.match(/^(.+?)\/\.git(?:\/|$)/);
+  if (main) return path.resolve(main[1]);
   return fs.realpathSync(cwd);
 }
 
