@@ -17,11 +17,11 @@ focus
 | 入力 | 内容 |
 | --- | --- |
 | `/issue タイトル` | Issue を作成。Issue のセッション中ならサブIssue |
-| `/try #1 タイトル` | Try を作成(`#1` は関連 Issue、省略可) |
+| `/try #1 タイトル` | Try を作成(`#1` は関連 Issue、省略可)。Issue や Try のセッション中なら会話をフォーク |
 | `/issue attach 2` | このセッションを既存の Issue に紐付け(`try` も同様) |
 | `/issue close` | クローズ(`try` も同様)。`close #2` で番号指定。Try ではワークツリーの削除も提案 |
 
-Issue のチャットで `/try` を入力すると Try は作らず、新しいチャットで入力する `/try @Issueのパス` を案内します。Try のチャットで `/issue` を入力した場合も同様に `/issue @Tryのパス` を案内します。
+Issue のチャットで `/try` を入力すると、その Issue の Try を作って会話をフォークします。Try のチャットで `/try` を入力した場合は、同じ親 Issue の Try になります。Try のチャットで `/issue` を入力すると Issue は作らず、新しいチャットで入力する `/issue @Tryのパス` を案内します。
 
 `/issue` か `/try` を入力したセッションだけが、発言と返答を自動で追記されます。
 

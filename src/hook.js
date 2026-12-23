@@ -20,6 +20,17 @@ const HANDOFF = /Task \(from the session that started this one\):\s*\/(issue|try
 const titleGuide = (type, id) =>
   `${label(type, id)} の内容が固まった時点で、mcp__ccd_session_mgmt__set_session_title ツールが使えるなら session_id "self" でセッションのタイトルを「${label(type, id)} 内容の要約」に直す。`;
 
+/** このセッションは今の紐付けのまま、新しい番号の分を会話のフォークで始めてもらう */
+const forkGuide = (type, id) => [
+  `会話をフォークしてください: mcp__ccd_session__start_session ツールが使えるなら context "fork"、prompt "/${type} attach ${id}" で呼び出す。`,
+  `使えなければ、会話をフォークして最初に「/${type} attach ${id}」と入力するようユーザーに案内する。`,
+];
+
+const worktreeGuide = (id) =>
+  `作業はこの Try 専用のワークツリーで行うこと。メインのフォルダや別の Try のワークツリーにいる場合は、ファイルを変更する前にワークツリー(ブランチ名 focus/try-${id})を作って移動する。`;
+
+const inGit = (cwd) => git(cwd, ['rev-parse', '--is-inside-work-tree']) === 'true';
+
 /** フックに紐付け指示が届かなかった場合に、会話ログの最初の指示から紐付ける */
 function adopt(project, input) {
   let lines;
@@ -91,7 +102,13 @@ export function onPrompt(input) {
     if (!readDoc(project, type, id)) return `[focus] ${label(type, id)} が見つかりません。ユーザーに伝えてください。`;
     bind(id);
     record(type, id);
-    return `[focus] このセッションを ${label(type, id)} に紐付けました。内容: ${docPath(project, type, id)} を読んでから短く応答してください。\n${titleGuide(type, id)}`;
+    const lines = [
+      `[focus] このセッションを ${label(type, id)} に紐付けました。内容: ${docPath(project, type, id)} を読んでから短く応答してください。`,
+      titleGuide(type, id),
+    ];
+    // フォークしたばかりの Try は、まだ作業場所がない
+    if (type === 'try' && !readDoc(project, type, id).meta.worktree && inGit(input.cwd)) lines.push(worktreeGuide(id));
+    return lines.join('\n');
   }
 
   const close = args.match(/^close(?:\s+#?(\d+))?$/);
@@ -151,8 +168,7 @@ export function onPrompt(input) {
     record('issue', parent, { append: entry(USER, `${prompt}\n\n→ サブIssue #${doc.id} を作成`) });
     return [
       `[focus] ${label('issue', parent)} のサブとして ${label('issue', doc.id)} を作成しました。`,
-      `会話をフォークしてください: mcp__ccd_session__start_session ツールが使えるなら context "fork"、prompt "/issue attach ${doc.id}" で呼び出す。`,
-      `使えなければ、会話をフォークして最初に「/issue attach ${doc.id}」と入力するようユーザーに案内する。`,
+      ...forkGuide('issue', doc.id),
       'このセッションではサブIssueの中身を話し始めないこと。',
     ].join('\n');
   }
@@ -162,34 +178,36 @@ export function onPrompt(input) {
   const text = args.replace(/@?\S*issues\/\d+\.md|(^|\s)#\d+\b/g, ' ').trim();
   let title = titleFrom(text);
 
-  // Issue は会話の場。作業は別のチャットで始めてもらう。
-  if (state?.type === 'issue') {
+  // 番号の指定がなければ、開いている Issue か、開いている Try の親 Issue に紐付ける
+  let issue = issueRef ? Number(issueRef[1]) : null;
+  if (issue !== null && !readDoc(project, 'issue', issue)) issue = null;
+  if (issue === null && state?.type === 'issue') issue = state.id;
+  if (issue === null && state?.type === 'try') issue = readDoc(project, 'try', state.id)?.meta.issue ?? null;
+  if (!title && issue !== null) title = readDoc(project, 'issue', issue).meta.title;
+  const doc = createDoc(project, 'try', { title, issue, branch: '', worktree: '' });
+  const related = issue !== null ? `関連Issue: ${docPath(project, 'issue', issue)}` : '';
+
+  // Issue や Try のセッションはそのまま。新しい Try はフォーク先で attach する。
+  if (state) {
+    record('try', doc.id);
     state.turn = [];
     writeSession(project, input.session_id, state);
-    record('issue', state.id);
-    const target = issueRef && readDoc(project, 'issue', Number(issueRef[1])) ? Number(issueRef[1]) : state.id;
-    const next = `/try @${docPath(project, 'issue', target)}${text ? ` ${text}` : ''}`;
+    record(state.type, state.id, { append: entry(USER, `${prompt}\n\n→ Try #${doc.id} を作成`) });
     return [
-      `[focus] ここは ${label('issue', state.id)} のチャットなので、Try は作成していません。このチャットでは作業を始めないこと。`,
-      '別の新しいチャットで開始するようユーザーに案内し、次の入力をコードブロックでそのまま表示してください。',
-      next,
+      `[focus] ${label('try', doc.id)} を作成しました。${related}`,
+      ...forkGuide('try', doc.id),
+      'このセッションではその作業を始めないこと。',
     ].join('\n');
   }
 
-  let issue = issueRef ? Number(issueRef[1]) : null;
-  if (issue !== null && !readDoc(project, 'issue', issue)) issue = null;
-  if (!title && issue !== null) title = readDoc(project, 'issue', issue).meta.title;
-  const doc = createDoc(project, 'try', { title, issue, branch: '', worktree: '' });
   bind(doc.id);
   record('try', doc.id);
   const lines = [
     `[focus] ${label('try', doc.id)} を作成しました。以降の発言と返答は自動で ${docPath(project, 'try', doc.id)} に追記されます(自分で書き込まないこと)。`,
     titleGuide('try', doc.id),
   ];
-  if (issue !== null) lines.push(`関連Issue: ${docPath(project, 'issue', issue)} を読んでください。`);
-  if (git(input.cwd, ['rev-parse', '--is-inside-work-tree']) === 'true') {
-    lines.push(`作業はメインとは別のワークツリーで行うこと。まだメインのフォルダにいる場合は、ファイルを変更する前にワークツリー(ブランチ名 focus/try-${doc.id})を作って移動する。`);
-  }
+  if (related) lines.push(`${related} を読んでください。`);
+  if (inGit(input.cwd)) lines.push(worktreeGuide(doc.id));
   return lines.join('\n');
 }
 
@@ -235,7 +253,7 @@ function checkChanges(input, state) {
   if (!files.length) return null;
   return [
     `[focus] Issue のチャットで変更が残っています: ${files.slice(0, 10).join(', ')}`,
-    '調査のための一時的な変更なら元に戻してください。残すべき実作業なら、新しいチャットの「/try」に回すようユーザーに案内してください。',
+    '調査のための一時的な変更なら元に戻してください。残すべき実作業なら、「/try」(会話をフォークして始まる)に回すようユーザーに案内してください。',
     '調査がまだ続いている場合や、自分が行った変更でない場合は、そのことを一言伝えるだけでかまいません。',
   ].join('\n');
 }
