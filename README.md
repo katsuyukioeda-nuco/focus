@@ -19,7 +19,7 @@ focus
 | `/issue タイトル` | Issue を作成。Issue のセッション中ならサブIssue |
 | `/try #1 タイトル` | Try を作成(`#1` は関連 Issue、省略可) |
 | `/issue attach 2` | このセッションを既存の Issue に紐付け(`try` も同様) |
-| `/issue close` | クローズ(`try` も同様)。`close #2` で番号指定 |
+| `/issue close` | クローズ(`try` も同様)。`close #2` で番号指定。Try ではワークツリーの削除も提案 |
 
 Issue のチャットで `/try` を入力すると Try は作らず、新しいチャットで入力する `/try @Issueのパス` を案内します。Try のチャットで `/issue` を入力した場合も同様に `/issue @Tryのパス` を案内します。
 
