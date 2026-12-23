@@ -98,7 +98,8 @@ export function onPrompt(input) {
   if (close) {
     const id = close[1] ? Number(close[1]) : state?.type === type ? state.id : null;
     if (id === null) return `[focus] このセッションに紐付く ${type} はありません。番号を指定するようユーザーに伝えてください。`;
-    if (!readDoc(project, type, id)) return `[focus] ${label(type, id)} が見つかりません。ユーザーに伝えてください。`;
+    const target = readDoc(project, type, id);
+    if (!target) return `[focus] ${label(type, id)} が見つかりません。ユーザーに伝えてください。`;
     updateDoc(project, type, id, { meta: { status: 'closed' } });
     // 発言は、閉じた対象ではなくこのチャットの記録先に残す
     if (state) {
@@ -109,7 +110,11 @@ export function onPrompt(input) {
     const done = `[focus] ${label(type, id)} をクローズしました。`;
     // 別のチャットの分を番号で閉じた場合は、このセッションはまだ使う
     if (state?.type !== type || state.id !== id) return done;
-    return `${done}\nこのセッションのアーカイブを提案すること。ユーザーが同意したら、mcp__ccd_session_mgmt__archive_session ツールが使えるなら session_id "self" で呼び出す。未コミットの変更があれば、提案と一緒に伝える。`;
+    const { worktree } = target.meta;
+    const propose = worktree && fs.existsSync(worktree)
+      ? `このセッションのアーカイブと、ワークツリー ${worktree} の削除を提案すること。未コミットの変更や main に未マージのコミットがあるなど、削除が望ましくない場合は、削除を提案せずにその理由を伝える。\n削除に同意されたら、アーカイブより先に行う(ExitWorktree ツールで削除できなければ、メインのフォルダから git worktree remove)。アーカイブに同意されたら`
+      : 'このセッションのアーカイブを提案すること。ユーザーが同意したら';
+    return `${done}\n${propose}、mcp__ccd_session_mgmt__archive_session ツールが使えるなら session_id "self" で呼び出す。未コミットの変更があれば、提案と一緒に伝える。`;
   }
 
   if (type === 'issue') {

@@ -77,7 +77,9 @@ test('Try は Issue と紐付き、ワークツリーでも同じ保存先にな
   git('worktree', 'add', '-b', 'focus/try-3', worktree);
   assert.equal(openProject(worktree).dir, openProject(repo).dir);
   stop('c', '追加しました', { cwd: worktree });
-  assert.match(say('c', '/try close', worktree), /アーカイブを提案/);
+  const closed = say('c', '/try close', worktree);
+  assert.match(closed, /アーカイブと、ワークツリー .*wt の削除を提案/);
+  assert.match(closed, /望ましくない場合/);
 
   const { meta } = readDoc(openProject(repo), 'try', 3);
   assert.deepEqual(
