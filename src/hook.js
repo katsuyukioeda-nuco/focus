@@ -103,7 +103,8 @@ export function onPrompt(input) {
     bind(id);
     record(type, id);
     const lines = [
-      `[focus] このセッションを ${label(type, id)} に紐付けました。内容: ${docPath(project, type, id)} を読んでから短く応答してください。`,
+      `[focus] このセッションを ${label(type, id)} に紐付けました。内容: ${docPath(project, type, id)}`,
+      '会話を引き継いでいて内容が分かっていれば、読み直しや内容の確認はせず、そのまま進めてください。そうでなければ読んでから短く応答してください。',
       titleGuide(type, id),
     ];
     // フォークしたばかりの Try は、まだ作業場所がない
