@@ -70,19 +70,19 @@ test('Issue に発言と返答が追記され、サブIssueを紐付けられる
 
 test('Try は Issue と紐付き、ワークツリーでも同じ保存先になる', () => {
   const context = say('c', '/try #1 インデックス追加');
-  assert.match(context, /Try #1 を作成/);
+  assert.match(context, /Try #3 を作成/);
   assert.match(context, /issues\/0001\.md/);
 
   const worktree = path.join(temp, 'wt');
-  git('worktree', 'add', '-b', 'focus/try-1', worktree);
+  git('worktree', 'add', '-b', 'focus/try-3', worktree);
   assert.equal(openProject(worktree).dir, openProject(repo).dir);
   stop('c', '追加しました', { cwd: worktree });
   assert.match(say('c', '/try close', worktree), /アーカイブを提案/);
 
-  const { meta } = readDoc(openProject(repo), 'try', 1);
+  const { meta } = readDoc(openProject(repo), 'try', 3);
   assert.deepEqual(
     [meta.title, meta.issue, meta.branch, meta.status],
-    ['インデックス追加', 1, 'focus/try-1', 'closed'],
+    ['インデックス追加', 1, 'focus/try-3', 'closed'],
   );
 });
 
@@ -92,11 +92,11 @@ test('Issue のチャットで /try すると、別チャット用の入力を�
   assert.match(context, /Try は作成していません/);
   const next = context.split('\n').at(-1);
   assert.equal(next, `/try @${path.join(project.dir, 'issues', '0001.md')} 索引を張る`);
-  assert.equal(readDoc(project, 'try', 2), null);
+  assert.equal(readDoc(project, 'try', 4), null);
   assert.match(readDoc(project, 'issue', 1).body, /\/try 索引を張る/);
 
-  assert.match(say('d', next), /Try #2 を作成/);
-  assert.equal(readDoc(project, 'try', 2).meta.issue, 1);
+  assert.match(say('d', next), /Try #4 を作成/);
+  assert.equal(readDoc(project, 'try', 4).meta.issue, 1);
 });
 
 test('Try のチャットで /issue すると、別チャット用の入力を案内する', () => {
@@ -104,18 +104,18 @@ test('Try のチャットで /issue すると、別チャット用の入力を�
   const context = say('d', '/issue 索引の相談');
   assert.match(context, /Issue は作成していません/);
   const next = context.split('\n').at(-1);
-  assert.equal(next, `/issue @${path.join(project.dir, 'tries', '0002.md')} 索引の相談`);
-  assert.equal(readDoc(project, 'issue', 3), null);
+  assert.equal(next, `/issue @${path.join(project.dir, 'tries', '0004.md')} 索引の相談`);
+  assert.equal(readDoc(project, 'issue', 5), null);
 
-  assert.match(say('e', next), /Issue #3 を作成[\s\S]*tries\/0002\.md/);
-  const { meta } = readDoc(project, 'issue', 3);
-  assert.deepEqual([meta.title, meta.try, meta.parent], ['索引の相談', 2, null]);
+  assert.match(say('e', next), /Issue #5 を作成[\s\S]*tries\/0004\.md/);
+  const { meta } = readDoc(project, 'issue', 5);
+  assert.deepEqual([meta.title, meta.try, meta.parent], ['索引の相談', 4, null]);
 });
 
 test('別セッションから開始されたチャットは、指示どおりに紐付く', () => {
   const project = openProject(repo);
-  const wrapped = '<system-reminder>\nx\n</system-reminder>\n\nTask (from the session that started this one):\n/issue attach 3';
-  assert.match(say('f', wrapped), /Issue #3 に紐付けました/);
+  const wrapped = '<system-reminder>\nx\n</system-reminder>\n\nTask (from the session that started this one):\n/issue attach 5';
+  assert.match(say('f', wrapped), /Issue #5 に紐付けました/);
 
   // フックに届かなくても、会話ログから紐付けてサブIssueを作れる
   const transcript = path.join(temp, 'fork.jsonl');
@@ -123,8 +123,8 @@ test('別セッションから開始されたチャットは、指示どおり�
   const context = hook({
     hook_event_name: 'UserPromptSubmit', session_id: 'g', cwd: repo, transcript_path: transcript, prompt: '/issue さらに分岐',
   });
-  assert.match(context, /attach 4/);
-  assert.equal(readDoc(project, 'issue', 4).meta.parent, 3);
+  assert.match(context, /attach 6/);
+  assert.equal(readDoc(project, 'issue', 6).meta.parent, 5);
 });
 
 test('番号を指定してクローズできる', () => {
@@ -134,7 +134,7 @@ test('番号を指定してクローズできる', () => {
   assert.doesNotMatch(context, /アーカイブ/);
   assert.equal(readDoc(project, 'issue', 2).meta.status, 'closed');
   assert.match(say('h', '/issue close 99'), /見つかりません/);
-  assert.equal(readDoc(project, 'issue', 5), null);
+  assert.equal(readDoc(project, 'issue', 7), null);
 });
 
 test('紐付いていないチャットには案内を、Issue には現在地を添える', () => {

@@ -95,7 +95,9 @@ export function listDocs(project, type) {
 
 export function createDoc(project, type, fields) {
   ensureProject(project);
-  let id = Math.max(0, ...listDocs(project, type).map((d) => d.meta.id)) + 1;
+  // 番号は Issue と Try で通し
+  const docs = ['issue', 'try'].flatMap((t) => listDocs(project, t));
+  let id = Math.max(0, ...docs.map((d) => d.meta.id)) + 1;
   for (;;) {
     const meta = { id, type, status: 'open', ...fields, messages: 0, created: now(), updated: now() };
     try {
