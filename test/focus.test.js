@@ -107,17 +107,20 @@ test('サブモジュールとそのワークツリーは親と同じ保存先�
   assert.equal(openProject(subWorktree).folder, parent);
 });
 
-test('Issue のチャットで /try すると、別チャット用の入力を案内する', () => {
+test('Issue や Try のチャットで /try すると、親 Issue の Try を作ってフォークする', () => {
   const project = openProject(repo);
   const context = say('a', '/try 索引を張る');
-  assert.match(context, /Try は作成していません/);
-  const next = context.split('\n').at(-1);
-  assert.equal(next, `/try @${path.join(project.dir, 'issues', '0001.md')} 索引を張る`);
-  assert.equal(readDoc(project, 'try', 4), null);
-  assert.match(readDoc(project, 'issue', 1).body, /\/try 索引を張る/);
-
-  assert.match(say('d', next), /Try #4 を作成/);
+  assert.match(context, /Try #4 を作成[\s\S]*issues\/0001\.md[\s\S]*context "fork"、prompt "\/try attach 4"/);
   assert.equal(readDoc(project, 'try', 4).meta.issue, 1);
+  assert.match(readDoc(project, 'try', 4).body, /\/try 索引を張る/);
+  assert.match(readDoc(project, 'issue', 1).body, /→ Try #4 を作成/);
+  // 元のセッションは Issue のまま
+  assert.match(say('a', 'ところで'), /このチャットは Issue #1/);
+
+  assert.match(say('d', '/try attach 4'), /紐付けました[\s\S]*focus\/try-4/);
+  assert.match(say('d', '/try 別の索引'), /prompt "\/try attach 5"/);
+  assert.equal(readDoc(project, 'try', 5).meta.issue, 1);
+  assert.match(readDoc(project, 'try', 4).body, /→ Try #5 を作成/);
 });
 
 test('Try のチャットで /issue すると、別チャット用の入力を案内する', () => {
@@ -126,23 +129,23 @@ test('Try のチャットで /issue すると、別チャット用の入力を�
   assert.match(context, /Issue は作成していません/);
   const next = context.split('\n').at(-1);
   assert.equal(next, `/issue @${path.join(project.dir, 'tries', '0004.md')} 索引の相談`);
-  assert.equal(readDoc(project, 'issue', 5), null);
+  assert.equal(readDoc(project, 'issue', 6), null);
 
-  assert.match(say('e', next), /Issue #5 を作成[\s\S]*tries\/0004\.md/);
-  const { meta } = readDoc(project, 'issue', 5);
+  assert.match(say('e', next), /Issue #6 を作成[\s\S]*tries\/0004\.md/);
+  const { meta } = readDoc(project, 'issue', 6);
   assert.deepEqual([meta.title, meta.try, meta.parent], ['索引の相談', 4, null]);
 });
 
-test('別チャット用の案内には、長い入力や複数行の入力も全文を入れる', () => {
+test('長い入力や複数行の入力も、案内と記録に全文が残る', () => {
   const text = `${'長い相談。'.repeat(20)}\n2行目`;
-  assert.ok(say('a', `/try ${text}`).endsWith(` ${text}`));
+  assert.ok(say('a', `/try ${text}`).includes('prompt "/try attach'));
   assert.ok(say('d', `/issue ${text}`).endsWith(` ${text}`));
 });
 
 test('別セッションから開始されたチャットは、指示どおりに紐付く', () => {
   const project = openProject(repo);
-  const wrapped = '<system-reminder>\nx\n</system-reminder>\n\nTask (from the session that started this one):\n/issue attach 5';
-  assert.match(say('f', wrapped), /Issue #5 に紐付けました/);
+  const wrapped = '<system-reminder>\nx\n</system-reminder>\n\nTask (from the session that started this one):\n/issue attach 6';
+  assert.match(say('f', wrapped), /Issue #6 に紐付けました/);
 
   // フックに届かなくても、会話ログから紐付けてサブIssueを作れる
   const transcript = path.join(temp, 'fork.jsonl');
@@ -150,8 +153,8 @@ test('別セッションから開始されたチャットは、指示どおり�
   const context = hook({
     hook_event_name: 'UserPromptSubmit', session_id: 'g', cwd: repo, transcript_path: transcript, prompt: '/issue さらに分岐',
   });
-  assert.match(context, /attach 6/);
-  assert.equal(readDoc(project, 'issue', 6).meta.parent, 5);
+  assert.match(context, /attach 8/);
+  assert.equal(readDoc(project, 'issue', 8).meta.parent, 6);
 });
 
 test('番号を指定してクローズできる', () => {
@@ -161,7 +164,7 @@ test('番号を指定してクローズできる', () => {
   assert.doesNotMatch(context, /アーカイブ/);
   assert.equal(readDoc(project, 'issue', 2).meta.status, 'closed');
   assert.match(say('h', '/issue close 99'), /見つかりません/);
-  assert.equal(readDoc(project, 'issue', 7), null);
+  assert.equal(readDoc(project, 'issue', 9), null);
 });
 
 test('紐付いていないチャットには案内を、Issue には現在地を添える', () => {
@@ -221,7 +224,7 @@ test('Web API は一覧を返し、外部の Host は拒否する', async () => 
   const port = await listen(server, 0);
   const data = await (await fetch(`http://127.0.0.1:${port}/api/summary`)).json();
   assert.equal(data.issues.length, 4);
-  assert.equal(data.tries.length, 2);
+  assert.equal(data.tries.length, 4);
   const status = await new Promise((resolve) => {
     import('node:http').then(({ get }) =>
       get({ port, path: '/api/summary', headers: { host: 'evil.example' } }, (res) => resolve(res.statusCode)));

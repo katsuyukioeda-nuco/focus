@@ -16,7 +16,7 @@ export function issueGuide(project, id) {
   const title = readDoc(project, 'issue', id)?.meta.title || '(無題)';
   return [
     `[focus] このチャットは Issue #${id}「${title}」です。`,
-    '- ここは情報の整理・調査・確認の場。本格的な実装はしない。調査のための一時的な変更はよいが、終わったら元に戻す。実作業は新しいチャットの「/try」に回すよう案内する。',
+    '- ここは情報の整理・調査・確認の場。本格的な実装はしない。調査のための一時的な変更はよいが、終わったら元に戻す。実作業は「/try」(会話をフォークして始まる)に回すよう案内する。',
     '- この Issue と関係ない話が始まったら、新しいチャットで「/issue タイトル」か、既存のものなら「/issue attach 番号」を案内する。',
     '未完了の一覧:',
     openList(project),
