@@ -1,7 +1,7 @@
 ---
 name: try
 description: focus の Try(作業の記録)を作成し、別ワークツリーで作業を始める。
-argument-hint: "[#Issue番号] [タイトル | attach 番号 | rename 題名 | close]"
+argument-hint: "[#Issue番号] [タイトル | attach 番号 | rename 題名 | close | discard]"
 disable-model-invocation: true
 ---
 

@@ -142,3 +142,24 @@ export function writeSession(project, sessionId, state) {
   ensureProject(project);
   fs.writeFileSync(sessionFile(project, sessionId), JSON.stringify(state));
 }
+
+/** ファイルごと消し、番号が再利用されても混ざらないように参照と紐付けも外す */
+export function discardDoc(project, type, id) {
+  const { meta } = readDoc(project, type, id);
+  fs.rmSync(docPath(project, type, id));
+  for (const d of ['issue', 'try'].flatMap((t) => listDocs(project, t))) {
+    const patch = {};
+    // サブIssueは、消した Issue の親に付け替える
+    if (type === 'issue' && d.meta.parent === id) patch.parent = meta.parent ?? null;
+    if (type === 'issue' && d.meta.issue === id) patch.issue = null;
+    if (type === 'try' && d.meta.try === id) patch.try = null;
+    if (Object.keys(patch).length) updateDoc(project, d.meta.type, d.meta.id, { meta: patch });
+  }
+  // 紐付けは削除せず印を残す(削除すると会話ログから紐付け直されうる)
+  const sessions = path.join(project.dir, 'sessions');
+  for (const name of fs.readdirSync(sessions)) {
+    const sessionId = name.replace(/\.json$/, '');
+    const state = readSession(project, sessionId);
+    if (state?.type === type && state.id === id) writeSession(project, sessionId, { discarded: true });
+  }
+}

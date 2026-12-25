@@ -21,6 +21,7 @@ focus
 | `/issue attach 2` | このセッションを既存の Issue に紐付け(`try` も同様) |
 | `/issue rename 新しい題名` | 題名を変更(`try` も同様)。`rename #2 新しい題名` で番号指定 |
 | `/issue close` | クローズ(`try` も同様)。`close #2` で番号指定。Try ではワークツリーの削除も提案 |
+| `/issue discard` | なかったことにする。ファイルを削除(元に戻せない)。`try` や番号指定も `close` と同様 |
 
 Issue のチャットで `/try` を入力すると、その Issue の Try を作って会話をフォークします。Try のチャットで `/try` を入力した場合は、同じ親 Issue の Try になります。Try のチャットで `/issue` を入力すると Issue は作らず、新しいチャットで入力する `/issue @Tryのパス` を案内します。
 
