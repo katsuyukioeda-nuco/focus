@@ -1,8 +1,5 @@
-// focus の流れを守ってもらうための案内と、Issue 中に残った変更の検出
-import { createHash } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { git, listDocs, readDoc } from './store.js';
+// focus の流れを守ってもらうための案内
+import { listDocs, readDoc } from './store.js';
 
 const openList = (project) =>
   ['issue', 'try']
@@ -16,7 +13,7 @@ export function issueGuide(project, id) {
   const title = readDoc(project, 'issue', id)?.meta.title || '(無題)';
   return [
     `[focus] このチャットは Issue #${id}「${title}」です。`,
-    '- ここは情報の整理・調査・確認の場。本格的な実装はしない。調査のための一時的な変更はよいが、終わったら元に戻す。実作業は「/try」(会話をフォークして始まる)に回すよう案内する。',
+    '- ここは情報の整理・調査・確認の場。本格的な実装もコミットもしない。調査のための一時的な変更はよいが、終わったら元に戻す。実作業は「/try」(会話をフォークして始まる)に回すよう案内する。',
     '- この Issue と関係ない話が始まったら、新しいチャットで「/issue タイトル」か、既存のものなら「/issue attach 番号」を案内する。',
     '未完了の一覧:',
     openList(project),
@@ -32,32 +29,4 @@ export function unboundGuide(project) {
     '未完了の一覧:',
     openList(project),
   ].join('\n');
-}
-
-/** 現在のコミットと、未コミットのファイルの内容を控える */
-export function snapshot(cwd) {
-  const top = git(cwd, ['rev-parse', '--show-toplevel']);
-  if (!top) return null;
-  const list = (args) => git(top, ['-c', 'core.quotepath=false', ...args]).split('\n').filter(Boolean);
-  const files = {};
-  const changed = [
-    ...list(['diff', '--name-only', 'HEAD']),
-    ...list(['ls-files', '--others', '--exclude-standard']),
-  ];
-  for (const file of changed) {
-    if (file.startsWith('.claude/')) continue;
-    try {
-      files[file] = createHash('sha1').update(fs.readFileSync(path.join(top, file))).digest('hex');
-    } catch {
-      files[file] = 'deleted';
-    }
-  }
-  return { head: git(top, ['rev-parse', 'HEAD']), files };
-}
-
-/** 控えた時点から増えた変更。元に戻したものは含まない */
-export function leftovers(before, after) {
-  if (!before || !after) return [];
-  const files = Object.keys(after.files).filter((f) => before.files[f] !== after.files[f]);
-  return before.head === after.head ? files : [...files, '(新しいコミット)'];
 }
