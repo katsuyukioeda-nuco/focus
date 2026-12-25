@@ -189,30 +189,6 @@ test('紐付いていないチャットには案内を、Issue には現在地�
   assert.match(say('a', 'ところで別の話'), /このチャットは Issue #1/);
 });
 
-test('Issue で変更が残ると指摘し、戻せば何も言わない', () => {
-  const raw = (extra = {}) => execFileSync(process.execPath, [bin, 'hook'], {
-    input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'a', cwd: repo, last_assistant_message: '確認しました', ...extra }),
-    encoding: 'utf8',
-  });
-  const file = path.join(repo, 'config.txt');
-  say('a', '設定を変えて調べて');
-  fs.writeFileSync(file, 'debug');
-  const result = JSON.parse(raw());
-  assert.equal(result.decision, 'block');
-  assert.match(result.reason, /config\.txt/);
-  assert.equal(raw({ stop_hook_active: true }), '');
-
-  // 以前からある変更は指摘しない
-  say('a', '続けて');
-  assert.equal(raw(), '');
-
-  say('a', 'もう一度');
-  fs.writeFileSync(file, 'temp');
-  fs.writeFileSync(file, 'debug');
-  assert.equal(raw(), '');
-  fs.rmSync(file);
-});
-
 test('壊れた入力でもフックは失敗しない', () => {
   execFileSync(process.execPath, [bin, 'hook'], { input: 'not json', stdio: ['pipe', 'pipe', 'ignore'] });
 });

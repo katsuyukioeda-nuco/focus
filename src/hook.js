@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { issueGuide, leftovers, snapshot, unboundGuide } from './guard.js';
+import { issueGuide, unboundGuide } from './guard.js';
 import {
   createDoc, docPath, entry, git, openProject, readDoc, readSession, updateDoc, writeSession,
 } from './store.js';
@@ -257,31 +257,10 @@ function turnTexts(transcriptPath) {
   return texts;
 }
 
-/** Issue のチャットでは、発言の時点の状態を控えておく */
-function remember(input) {
-  const project = openProject(input.cwd);
-  const state = readSession(project, input.session_id);
-  if (state?.type === 'issue') writeSession(project, input.session_id, { ...state, snapshot: snapshot(input.cwd) });
-}
-
-/** この発言の間に変更が残っていれば、Claude に戻すか Try に回すよう伝える */
-function checkChanges(input, state) {
-  // stop_hook_active は指摘した後の応答。繰り返さない
-  if (state.type !== 'issue' || input.stop_hook_active || !state.snapshot) return null;
-  const files = leftovers(state.snapshot, snapshot(input.cwd));
-  if (!files.length) return null;
-  return [
-    `[focus] Issue のチャットで変更が残っています: ${files.slice(0, 10).join(', ')}`,
-    '調査のための一時的な変更なら元に戻してください。残すべき実作業なら、「/try」(会話をフォークして始まる)に回すようユーザーに案内してください。',
-    '調査がまだ続いている場合や、自分が行った変更でない場合は、そのことを一言伝えるだけでかまいません。',
-  ].join('\n');
-}
-
 export function onStop(input) {
   const project = openProject(input.cwd);
   const state = readSession(project, input.session_id) || adopt(project, input);
   if (!state) return;
-  const reason = checkChanges(input, state);
   const seen = new Set(state.turn);
   const fresh = [];
   for (const text of [...turnTexts(input.transcript_path), input.last_assistant_message || '']) {
@@ -297,14 +276,13 @@ export function onStop(input) {
     // メインのフォルダにいる間はブランチもワークツリーも記録しない
     if (top && fs.realpathSync(top) !== project.folder) Object.assign(meta, { branch, worktree: top });
   }
-  if (!fresh.length && !Object.keys(meta).length) return reason;
+  if (!fresh.length && !Object.keys(meta).length) return;
   updateDoc(project, state.type, state.id, {
     meta,
     append: fresh.length ? entry(ASSISTANT, fresh.join('\n\n')) : '',
     messages: fresh.length ? 1 : 0,
   });
   writeSession(project, input.session_id, { ...state, turn: [...seen] });
-  return reason;
 }
 
 export async function runHook() {
@@ -316,15 +294,13 @@ export async function runHook() {
     if (input.agent_id) return;
     if (input.hook_event_name === 'UserPromptSubmit') {
       const context = onPrompt(input);
-      remember(input);
       if (context) {
         process.stdout.write(JSON.stringify({
           hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: context },
         }));
       }
     } else if (input.hook_event_name === 'Stop') {
-      const reason = onStop(input);
-      if (reason) process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+      onStop(input);
     }
   } catch (e) {
     process.stderr.write(`focus hook: ${e.message}\n`);
