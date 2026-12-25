@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { issueGuide, unboundGuide } from './guard.js';
 import {
-  createDoc, docPath, entry, git, openProject, readDoc, readSession, updateDoc, writeSession,
+  createDoc, discardDoc, docPath, entry, git, openProject, readDoc, readSession, updateDoc, writeSession,
 } from './store.js';
 
 const USER = '👤';
@@ -68,6 +68,7 @@ export function onPrompt(input) {
   if (handoff) prompt = `/${handoff[1]} attach ${handoff[2]}`;
   const project = openProject(input.cwd);
   let state = readSession(project, input.session_id) || (handoff ? null : adopt(project, input));
+  if (state?.discarded) state = null;
   const command = prompt.match(COMMAND);
 
   if (!command) {
@@ -130,25 +131,31 @@ export function onPrompt(input) {
     return `${done}\nmcp__ccd_session_mgmt__set_session_title ツールが使えるなら session_id "self" でセッションのタイトルを「${label(type, id)} ${title}」に直す。`;
   }
 
-  const close = args.match(/^close(?:\s+#?(\d+))?$/);
-  if (close) {
-    const id = close[1] ? Number(close[1]) : state?.type === type ? state.id : null;
+  const end = args.match(/^(close|discard)(?:\s+#?(\d+))?$/);
+  if (end) {
+    const discard = end[1] === 'discard';
+    const id = end[2] ? Number(end[2]) : state?.type === type ? state.id : null;
     if (id === null) return `[focus] このセッションに紐付く ${type} はありません。番号を指定するようユーザーに伝えてください。`;
     const target = readDoc(project, type, id);
     if (!target) return `[focus] ${label(type, id)} が見つかりません。ユーザーに伝えてください。`;
-    updateDoc(project, type, id, { meta: { status: 'closed' } });
-    // 発言は、閉じた対象ではなくこのチャットの記録先に残す
-    if (state) {
+    const own = state?.type === type && state.id === id;
+    if (discard) discardDoc(project, type, id);
+    else updateDoc(project, type, id, { meta: { status: 'closed' } });
+    // 発言は、閉じた対象ではなくこのチャットの記録先に残す(破棄した場合は残さない)
+    if (state && !(discard && own)) {
       state.turn = [];
       writeSession(project, input.session_id, state);
       record(state.type, state.id);
     }
-    const done = `[focus] ${label(type, id)} をクローズしました。`;
+    const done = `[focus] ${label(type, id)} を${discard ? '破棄しました(ファイルを削除しました)' : 'クローズしました'}。`;
     // 別のチャットの分を番号で閉じた場合は、このセッションはまだ使う
-    if (state?.type !== type || state.id !== id) return done;
-    const { worktree } = target.meta;
+    if (!own) return done;
+    const { worktree, branch } = target.meta;
+    const remove = discard
+      ? `このセッションのアーカイブと、ワークツリー ${worktree}${branch ? ` およびブランチ ${branch}` : ''} の削除を提案すること。未コミットの変更や main に未マージのコミットがあれば、失われる内容として提案と一緒に伝える。`
+      : `このセッションのアーカイブと、ワークツリー ${worktree} の削除を提案すること。未コミットの変更や main に未マージのコミットがあるなど、削除が望ましくない場合は、削除を提案せずにその理由を伝える。`;
     const propose = worktree && fs.existsSync(worktree)
-      ? `このセッションのアーカイブと、ワークツリー ${worktree} の削除を提案すること。未コミットの変更や main に未マージのコミットがあるなど、削除が望ましくない場合は、削除を提案せずにその理由を伝える。\n削除に同意されたら、アーカイブより先に行う(ExitWorktree ツールで削除できなければ、メインのフォルダから git worktree remove)。アーカイブに同意されたら`
+      ? `${remove}\n削除に同意されたら、アーカイブより先に行う(ExitWorktree ツールで削除できなければ、メインのフォルダから git worktree remove)。アーカイブに同意されたら`
       : 'このセッションのアーカイブを提案すること。ユーザーが同意したら';
     return `${done}\n${propose}、mcp__ccd_session_mgmt__archive_session ツールが使えるなら session_id "self" で呼び出す。未コミットの変更があれば、提案と一緒に伝える。`;
   }
@@ -260,7 +267,7 @@ function turnTexts(transcriptPath) {
 export function onStop(input) {
   const project = openProject(input.cwd);
   const state = readSession(project, input.session_id) || adopt(project, input);
-  if (!state) return;
+  if (!state || state.discarded) return;
   const seen = new Set(state.turn);
   const fresh = [];
   for (const text of [...turnTexts(input.transcript_path), input.last_assistant_message || '']) {

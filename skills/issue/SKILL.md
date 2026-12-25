@@ -1,7 +1,7 @@
 ---
 name: issue
-description: focus の Issue(会話の記録)を作成する。サブIssueの作成、紐付け、題名の変更、クローズも行う。
-argument-hint: "[タイトル | attach 番号 | rename 題名 | close]"
+description: focus の Issue(会話の記録)を作成する。サブIssueの作成、紐付け、題名の変更、クローズ、破棄も行う。
+argument-hint: "[タイトル | attach 番号 | rename 題名 | close | discard]"
 disable-model-invocation: true
 ---
 

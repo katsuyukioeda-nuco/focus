@@ -229,3 +229,24 @@ test('Web API は一覧を返し、外部の Host は拒否する', async () => 
   server.closeAllConnections();
   server.close();
 });
+
+test('discard はファイルを消し、参照と紐付けを外す', () => {
+  const project = openProject(repo);
+  say('i', '/issue 捨てる相談');
+  const { id } = JSON.parse(fs.readFileSync(path.join(project.dir, 'sessions', 'i.json'), 'utf8'));
+  say('i', '/try 捨てない作業');
+  const tryId = id + 1;
+
+  assert.match(say('i', '/issue discard'), /破棄しました[\s\S]*アーカイブ/);
+  stop('i', '破棄しました');
+  assert.equal(readDoc(project, 'issue', id), null);
+  assert.equal(readDoc(project, 'try', tryId).meta.issue, null);
+  assert.match(say('i', '続き'), /紐付いていません/);
+
+  // 番号が再利用されても、破棄したチャットは混ざらない
+  say('j', `/try discard #${tryId}`);
+  say('k', '/issue 次の相談');
+  stop('i', '古いチャットの返答');
+  assert.doesNotMatch(readDoc(project, 'issue', id).body, /古いチャット/);
+  assert.match(say('i', '/issue discard'), /番号を指定/);
+});
